@@ -1,5 +1,7 @@
 
-drivers/easy_drv/easy_drv_vc/.vs/
+# Matches a .vs directory at any depth, including the repository root
+# created when the folder is opened in Visual Studio.
+.vs/
 
 drivers/easy_drv/easy_drv_vc/Debug/
 
