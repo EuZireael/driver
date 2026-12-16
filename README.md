@@ -75,43 +75,31 @@ sequenceDiagram
 
 Сообщения драйвера показываются в отдельном окне и пишутся в файл `drv_buglog2.log` в рабочем каталоге сервера. При загрузке драйвера окно открывается свёрнутым. Если его закрыть, оно только прячется и снова появляется со следующим сообщением.
 
+Видимость окна настраивается файлом `easy_drv.ini` рядом с DLL (шаблон — `drivers/easy_drv/easy_drv.ini`): при `[log] show_window=0` окно создаётся скрытым и сообщения его не показывают, файл журнала при этом пишется как обычно. Если файла или ключа нет, значение по умолчанию — 1.
+
 ## Сборка
 
-Основной способ — Visual Studio: решение `drivers/easy_drv/easy_drv_vc/easy_drv.sln`, конфигурация Release | Win32. Исходники Lua, tolua++ и zlib для этой сборки лежат в репозитории, подмодули не нужны. Результат — `easy_drv.dll`.
+Единый способ сборки — CMake (не ниже 3.20, включая CMake 4.x) через пресеты. Сначала инициализируйте подмодули, из них собираются zlib, Lua и tolua++:
+
+```bat
+git submodule update --init --recursive
+cmake --preset x86-release
+cmake --build --preset x86-release
+```
+
+Результат — `build/x86-release/Release/easy_drv.dll`; для отладки есть пресет `x86-debug`. Пресеты фиксируют 32-битную платформу (Win32) и генератор `Visual Studio 18 2026`; на Visual Studio 2022 переопределите генератор в машинном `CMakeUserPresets.json` (он в `.gitignore`). Открытая в Visual Studio папка проекта подхватывает эти же пресеты — конфигурация выбирается в тулбаре CMake.
 
 Что нужно учесть:
 
-- Проект рассчитан на набор инструментов `v141_xp` (Visual Studio 2017 с поддержкой Windows XP). С более новым набором, например `v143`, сборка проходит, если включить нестрогий режим компилятора `/permissive`: библиотека WTL из `common/WTL` в строгом режиме не компилируется.
-- После сборки проект копирует DLL в `p:\Monitor\drivers\PAC_easy_drv_LZ.dll`. Если диска `P:` нет, этот шаг завершается ошибкой, и вся сборка считается неудачной. В таком случае отключите событие после сборки.
-- DLL собирается с динамическим рантаймом MSVC, поэтому на машине с EasyServer нужен Microsoft Visual C++ Redistributable для x86.
+- Копию собранного DLL можно складывать в каталог драйверов Monitor: задайте `DRV_DEPLOY_DIR=<путь>`, например в `CMakeUserPresets.json`.
+- Рантайм MSVC линкуется статически (`/MT`), Microsoft Visual C++ Redistributable для x86 на машине с EasyServer не требуется.
+- Файлы `CMakeLists.txt` подмодулей zlib, Lua и tolua++ старше CMake 4 — для них в корневом `CMakeLists.txt` закреплён `CMAKE_POLICY_VERSION_MINIMUM`.
 - Исходники в кодировке Windows-1251.
 
-Сборка из командной строки (Developer Command Prompt для x86):
+Файл `drivers/easy_drv/errors_lua.cpp` создан программой tolua++ из `drivers/easy_drv/tolua++/pkg/errors.hh`. После изменения `errors.hh` перегенерируйте его (tolua++ нужен в `PATH`):
 
 ```bat
-msbuild drivers\easy_drv\easy_drv_vc\easy_drv.vcxproj /p:Configuration=Release /p:Platform=Win32 /p:PostBuildEventUseInBuild=false
-```
-
-Если `v141_xp` не установлен:
-
-```bat
-set _CL_=/permissive
-msbuild drivers\easy_drv\easy_drv_vc\easy_drv.vcxproj /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:PostBuildEventUseInBuild=false
-```
-
-Есть и сборка через CMake (`CMakeLists.txt` в корне). Она берёт Lua, tolua++ и zlib из подмодулей. tolua++ ищет Lua через `find_package`, поэтому путь к Lua из подмодуля передаётся явно (PowerShell, Developer Command Prompt для x86):
-
-```powershell
-git submodule update --init --recursive
-$root = (Get-Location).Path -replace '\\', '/'
-cmake -S . -B build -A Win32 "-DLUA_INCLUDE_DIR=$root/lua/src;$root/build/lua" "-DLUA_LIBRARIES=liblua_static"
-cmake --build build --config Release
-```
-
-Файл `drivers/easy_drv/errors_lua.cpp` создан программой tolua++ из `drivers/easy_drv/tolua++/pkg/errors.hh`. После изменения `errors.hh` его нужно создать заново (из каталога `drivers/easy_drv/easy_drv_vc`):
-
-```bat
-tolua++ -n PAC_dev -o "..\errors_lua.cpp" "..\tolua++\pkg\errors.hh"
+cmake --build --preset x86-release --target generate_errors_lua
 ```
 
 ## Функции DLL
@@ -141,13 +129,14 @@ HTML-страницы появятся в `html`. Для файла CHM нуже
 | Путь | Содержимое |
 |---|---|
 | `drivers/easy_drv` | драйвер |
-| `drivers/easy_drv/easy_drv_vc` | проект Visual Studio; `dllmain.cpp` — потоки опроса и функции DLL |
+| `drivers/easy_drv/easy_drv_vc` | исходники DLL: `dllmain.cpp` — точка входа, потоки опроса и функции DLL; `easy_drv.cpp`; ресурсы (`easy_drv.rc`, `res/`) |
 | `drivers/easy_drv/PAC_cmmctr.*` | обмен с контроллером: запросы, интерпретатор Lua, резерв параметров |
 | `drivers/easy_drv/errors_manager.*` | аварии контроллеров |
 | `drivers/easy_drv/bug_log.*` | окно и файл журнала |
+| `drivers/easy_drv/easy_drv.ini` | шаблон настройки драйвера: `[log] show_window` — показывать ли окно журнала |
 | `drivers/easy_drv/test_easy_drv_vc` | проверочная программа: загружает DLL, читает и пишет тег; путь к DLL и адрес контроллера заданы в коде |
 | `drivers/easy_drv/doc` | справка `easy_drv.chm`, её конфигурация Doxygen (`doxygen`) и описание базы каналов |
 | `drivers/easy_drv/versions.txt` | история изменений |
 | `drivers/easy_srv` | вариант, в котором обмен с контроллерами вынесен в службу Windows `EasySrv`, а DLL `EasyDrv` обращается к ней |
-| `common` | общий код: протокол (`PAC-driver`), Lua, tolua++, QuickLZ, WTL, синхронизация потоков |
-| `lua`, `toluapp`, `zlib` | подмодули для сборки через CMake |
+| `common` | общий код: протокол (`PAC-driver`), QuickLZ, WTL, синхронизация потоков |
+| `lua`, `toluapp`, `zlib` | подмодули с исходными библиотеками |
