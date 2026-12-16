@@ -1,0 +1,42 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "x86-base",
+      "hidden": true,
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "architecture": "Win32"
+    },
+    {
+      "name": "x86-debug",
+      "displayName": "x86 Debug",
+      "description": "Win32 driver DLL with debug settings",
+      "inherits": [ "x86-base" ]
+    },
+    {
+      "name": "x86-release",
+      "displayName": "x86 Release",
+      "description": "Win32 driver DLL for deployment",
+      "inherits": [ "x86-base" ]
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "x86-debug",
+      "displayName": "x86 Debug",
+      "configurePreset": "x86-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "x86-release",
+      "displayName": "x86 Release",
+      "configurePreset": "x86-release",
+      "configuration": "Release"
+    }
+  ]
+}

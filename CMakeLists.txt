@@ -45,6 +45,15 @@ set(GENERAL_INCLUDES
 
 add_subdirectory(${ZLIB_DIR} EXCLUDE_FROM_ALL)
 add_subdirectory(${LUA_DIR} EXCLUDE_FROM_ALL)
+# toluapp resolves Lua through find_package(); feed it the submodule
+# sources and the luaconf.h configured in the build tree.
+if(NOT LUA_INCLUDE_DIR)
+    set(LUA_INCLUDE_DIR "${LUA_SRC_DIR};${CMAKE_BINARY_DIR}/lua"
+            CACHE PATH "Lua include directories")
+endif()
+if(NOT LUA_LIBRARIES)
+    set(LUA_LIBRARIES "liblua_static" CACHE STRING "Lua libraries")
+endif()
 add_subdirectory(${TO_LUA_DIR} EXCLUDE_FROM_ALL)
 
 file(GLOB SRC_FILES
