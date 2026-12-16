@@ -94,7 +94,7 @@ cmake --build --preset x86-release
 - Копию собранного DLL можно складывать в каталог драйверов Monitor: задайте `DRV_DEPLOY_DIR=<путь>`, например в `CMakeUserPresets.json`.
 - Рантайм MSVC линкуется статически (`/MT`), Microsoft Visual C++ Redistributable для x86 на машине с EasyServer не требуется.
 - Файлы `CMakeLists.txt` подмодулей zlib, Lua и tolua++ старше CMake 4 — для них в корневом `CMakeLists.txt` закреплён `CMAKE_POLICY_VERSION_MINIMUM`.
-- Исходники в кодировке Windows-1251.
+- Исходники в кодировке UTF-8 (с BOM), файлы ресурсов — UTF-16. Узкие строковые литералы компилируются в Windows-1251 через системную ANSI-кодовую страницу, поэтому для сборки MSVC требуется Windows-1251 в качестве кодовой страницы системы.
 
 Файл `drivers/easy_drv/errors_lua.cpp` создан программой tolua++ из `drivers/easy_drv/tolua++/pkg/errors.hh`. После изменения `errors.hh` перегенерируйте его (tolua++ нужен в `PATH`):
 
