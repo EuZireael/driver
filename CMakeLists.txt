@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
+
+# The zlib, lua and toluapp submodules still carry pre-3.5
+# cmake_minimum_required() lines. Keep them configurable with CMake >= 4.
+# The variable is ignored by older CMake versions.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POLICY_DEFAULT_CMP0048 NEW)
 
@@ -50,7 +56,11 @@ file(GLOB SRC_FILES
         ${COMMON_DIR}/QuickLZ/*.c
         ${COMMON_DIR}/PAC-driver/errors.cpp)
 
-add_library(${PROJECT_NAME} SHARED ${SRC_FILES}  ${DRIVER_DIR}/easy_drv_vc/dllmain.cpp)
+# easy_drv.rc carries the DLL version resource (VS_VERSION_INFO) that used
+# to be compiled only by the deleted Visual Studio project.
+add_library(${PROJECT_NAME} SHARED ${SRC_FILES}
+        ${DRIVER_DIR}/easy_drv_vc/dllmain.cpp
+        ${DRIVER_DIR}/easy_drv_vc/easy_drv.rc)
 
 target_compile_definitions(${PROJECT_NAME}
         PUBLIC DRIVER WIN_OS)
@@ -59,3 +69,29 @@ if (WIN32)
     target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32)
 endif()
 target_include_directories(${PROJECT_NAME} PUBLIC ${GENERAL_INCLUDES})
+
+# The former VC pre-build step regenerated the Lua bindings of
+# errors_manager.h with tolua++ (expected on PATH). The generated
+# errors_lua.cpp is committed, so regeneration stays an explicit opt-in:
+#     cmake --build build --target generate_errors_lua
+find_program(TOLUA_PP NAMES tolua++ tolua)
+if(TOLUA_PP)
+    add_custom_target(generate_errors_lua
+            COMMAND ${TOLUA_PP} -n PAC_dev
+                    -o ${DRIVER_DIR}/errors_lua.cpp
+                    ${DRIVER_DIR}/tolua++/pkg/errors.hh
+            WORKING_DIRECTORY ${DRIVER_DIR}/easy_drv_vc
+            COMMENT "Regenerating errors_lua.cpp with tolua++")
+else()
+    message(STATUS "tolua++ was not found: generate_errors_lua is unavailable")
+endif()
+
+# The former VC post-build step copied the built DLL to the Monitor
+# drivers directory. Pass -DDRV_DEPLOY_DIR=<path> for the same behavior.
+set(DRV_DEPLOY_DIR "" CACHE PATH
+        "Optional directory to deploy the built driver DLL into")
+if(DRV_DEPLOY_DIR)
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:${PROJECT_NAME}> ${DRV_DEPLOY_DIR})
+endif()
