@@ -340,32 +340,42 @@ bug_log& bug_log::get_instance()
 // current working directory is more reliable for a service host. Issue #12.
 static bool read_show_log_window_flag()
     {
-    char ini_path[ MAX_PATH ] = { 0 };
-    HMODULE this_module = NULL;
+    char module_path[ MAX_PATH ] = { 0 };
+    HMODULE this_module { NULL };
 
-    if ( GetModuleHandleExA(
+    if ( !GetModuleHandleExA(
             GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
             (LPCSTR)&read_show_log_window_flag,
-            &this_module ) &&
-        GetModuleFileNameA( this_module, ini_path, MAX_PATH ) )
+            &this_module ) )
         {
-        char* last_slash = strrchr( ini_path, '\\' );
-        if ( last_slash != NULL )
-            {
-            *( last_slash + 1 ) = '\0';
-            }
-        else
-            {
-            ini_path[ 0 ] = '\0';
-            }
-        }
-    else
-        {
-        ini_path[ 0 ] = '\0';
+        return true;
         }
 
-    strcat_s( ini_path, MAX_PATH, "easy_drv.ini" );
+    // 0 means failure, MAX_PATH - 1 and above mean the path did not fit
+    // into the buffer. In both cases keep the default (window shown):
+    // appending the ini name to a possibly truncated path is unsafe, and
+    // a relative file name would be looked up in the host process current
+    // working directory instead of next to the DLL.
+    const DWORD path_len = GetModuleFileNameA( this_module,
+        module_path, MAX_PATH );
+    if ( path_len == 0 || path_len >= MAX_PATH - 1 )
+        {
+        return true;
+        }
+
+    char* last_slash = strrchr( module_path, '\\' );
+    if ( last_slash == NULL )
+        {
+        return true;
+        }
+    *( last_slash + 1 ) = '\0';
+
+    // The directory part is shorter than MAX_PATH, so the reserved room
+    // below always fits "easy_drv.ini".
+    char ini_path[ MAX_PATH + 16 ] = { 0 };
+    strcat_s( ini_path, sizeof( ini_path ), module_path );
+    strcat_s( ini_path, sizeof( ini_path ), "easy_drv.ini" );
 
     return GetPrivateProfileIntA( "log", "show_window", 1, ini_path ) != 0;
     }
