@@ -1,5 +1,7 @@
 
-drivers/easy_drv/easy_drv_vc/.vs/
+# Matches a .vs directory at any depth, including the repository root
+# created when the folder is opened in Visual Studio.
+.vs/
 
 drivers/easy_drv/easy_drv_vc/Debug/
 
@@ -7,7 +9,6 @@ drivers/easy_drv/easy_drv_vc/Debug full/
 
 drivers/easy_drv/easy_drv_vc/Release/
 
-drivers/easy_drv/easy_drv_vc/easy_drv.vcxproj.user
 
 *.log
 
@@ -20,3 +21,4 @@ drivers/easy_drv/easy_drv_vc/.idea
 build/
 
 .idea
+CMakeUserPresets.json
